@@ -447,7 +447,7 @@ const token = issueApprovalToken({ toolName, arguments: args, visitorId, expires
 await verifyApprovalToken(token, { toolName, arguments: args, visitorId }, { key: KEY, store });
 ```
 
-The verifier refuses a token with a wrong signature, another tool, other arguments, another visitor, a passed expiry or one already spent, with an `ApprovalTokenError` whose `reason` names which. The demo (`apps/demo`, `?module=inline&factor=passkey` or `factor=code`) puts a refund behind `verify` and a deletion behind `cosign`, with its manager's desk at `/approvals.html`.
+`issueApprovalToken` takes a key of at least 32 bytes, such as `randomBytes(32)`, and an expiry in the future at most an hour away (`MAX_TOKEN_LIFETIME_MS`), since a token approves one write that runs within minutes of the check. The verifier refuses a token with a wrong signature, another tool, other arguments, another visitor, a passed expiry or one already spent, with an `ApprovalTokenError` whose `reason` names which. The demo (`apps/demo`, `?module=inline&factor=passkey` or `factor=code`) puts a refund behind `verify` and a deletion behind `cosign`, with its manager's desk at `/approvals.html`.
 
 ## Interface modules
 
