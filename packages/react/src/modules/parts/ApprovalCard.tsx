@@ -129,6 +129,7 @@ function PendingCard({ activity, label, live, details }: CardProps) {
         {verify ? copy.verifyTitle : copy.approvalTitle} <span className="aic-approval-action">{label}</span>
       </p>
       {activity.approval?.fellBack ? <p className="aic-approval-note">{copy.approvalFellBack}</p> : null}
+      {activity.approval?.readOnlyClaim ? <p className="aic-approval-note">{copy.approvalReadOnlyClaim}</p> : null}
       {details ?? <ArgumentFields args={activity.call.arguments} />}
       <PendingActions activity={activity} live={live} />
     </div>

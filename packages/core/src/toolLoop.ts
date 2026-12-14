@@ -20,6 +20,7 @@ import type { ConversationApproval } from './approval/approvalGate.ts';
 import { withApprovalInstructions } from './approval/approvalInstructions.ts';
 import { noteApproval } from './approval/approvalMemory.ts';
 import { checkApprovalPolicy } from './approval/approvalPolicy.ts';
+import { readChangesData, withChangesDataArgument } from './approval/readOnlyClaim.ts';
 import type { ApprovalMemory } from './approval/approvalMemory.ts';
 import { GuardStop } from './guards/chatGuard.ts';
 import type { ChatGuard } from './guards/chatGuard.ts';
@@ -147,12 +148,13 @@ function startRun(options: ConversationOptions): ConversationRun {
 
 // The model receives each tool's name, description and input schema. A tool's title and annotations are for the
 // site's interface and the approval gate, so they never reach the wallet or a provider.
-function modelTools(tools?: ToolDefinition[]): ToolDefinition[] | undefined {
-  return tools?.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: tool.inputSchema,
-  }));
+// With approval, a tool labelled read only gains the argument by which the model says a call changes data
+// (approval/readOnlyClaim.ts).
+function modelTools(tools: ToolDefinition[] | undefined, approval: boolean): ToolDefinition[] | undefined {
+  return tools?.map((offered) => {
+    const tool = approval ? withChangesDataArgument(offered) : offered;
+    return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
+  });
 }
 
 async function askModel(run: ConversationRun, tools?: ToolDefinition[]): Promise<ChatResponse> {
@@ -162,7 +164,7 @@ async function askModel(run: ConversationRun, tools?: ToolDefinition[]): Promise
   try {
     response = await options.session.chat({
       messages: options.guard ? options.guard.forModel(messages) : messages,
-      tools: modelTools(tools),
+      tools: modelTools(tools, Boolean(options.approval)),
       signal,
       onText: watch ? watch.onText : options.onText,
     });
@@ -259,9 +261,10 @@ function refusalOf(call: ToolCall, offered: ToolDefinition[], hasRoom: boolean):
 // approval token of a call the visitor's factor confirmed. The gate reads the conversation as the site gave it, the
 // calls of this answer included.
 type Approved = { refusal: ChatMessage } | { approvalToken?: string };
+type ReadCall = ReturnType<typeof readChangesData>;
 
 async function approvalOf(
-  run: ConversationRun, call: ToolCall, tools: OfferedTools, results: ChatMessage[],
+  run: ConversationRun, { call, changesData }: ReadCall, tools: OfferedTools, results: ChatMessage[],
 ): Promise<Approved> {
   const { options, approvalMemory } = run;
   if (!options.approval || !approvalMemory) {
@@ -270,7 +273,7 @@ async function approvalOf(
   const outcome = await gateToolCall({
     approval: options.approval, memory: approvalMemory, session: options.session, offered: tools.definitions,
     messages: [...options.messages, ...run.added, ...results], signal: run.signal,
-  }, call);
+  }, call, changesData);
   if (!('refusal' in outcome)) {
     return outcome;
   }
@@ -289,10 +292,15 @@ async function answerToolCalls(run: ConversationRun, calls: ToolCall[], tools: O
   const limit = options.maxToolCalls ?? DEFAULT_MAX_TOOL_CALLS;
   const results: ChatMessage[] = [];
   let ran = 0;
-  for (const call of calls) {
+  for (const asked of calls) {
     run.signal?.throwIfAborted();
+    // The model's word on a tool labelled read only leaves the call before the gate, the hooks or the tool read it.
+    const read: ReadCall = options.approval
+      ? readChangesData(asked, tools.definitions)
+      : { call: asked, changesData: false };
+    const { call } = read;
     const refused = refusalOf(call, tools.definitions, ran < limit);
-    const approved: Approved = refused ? { refusal: refused } : await approvalOf(run, call, tools, results);
+    const approved: Approved = refused ? { refusal: refused } : await approvalOf(run, read, tools, results);
     if ('refusal' in approved) {
       results.push(approved.refusal);
       continue;

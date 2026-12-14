@@ -65,6 +65,13 @@ test('a card a site\'s rule asks for offers no "always approve", and a site draw
   assert.ok(!html.includes('<dl'));
 });
 
+test('a card for a call the model says changes data says its tool is labelled read only, with no "always approve"',
+  () => {
+    const html = drawn({ approval: { status: 'pending', offersKind: false, readOnlyClaim: true }, decide });
+    assert.match(html, /This tool says it only reads, but this call would change data\./);
+    assert.deepEqual(buttons(html), ['Approve', 'Decline']);
+  });
+
 test('a card shown after Auto switched to Ask says why', () => {
   const html = drawn({ approval: { status: 'pending', offersKind: true, fellBack: true }, decide });
   assert.match(html, /Too many actions were blocked\. This chat now asks you before each action\./);

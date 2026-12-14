@@ -26,6 +26,8 @@ export interface ApprovalMessages {
   allowAnyway: string;
   // Shown on the cards once Auto switched to Ask after too many blocks.
   approvalFellBack: string;
+  // Shown on the card of a call the model said changes data although its tool is labelled read only.
+  approvalReadOnlyClaim: string;
   // The card at the factor's step: its heading, the passkey's button, the code's field and button, and the line while
   // the site checks the factor.
   verifyTitle: string;
@@ -55,6 +57,7 @@ const en: ApprovalMessages = {
   approvalBlocked: 'Action blocked',
   allowAnyway: 'Allow anyway',
   approvalFellBack: 'Too many actions were blocked. This chat now asks you before each action.',
+  approvalReadOnlyClaim: 'This tool says it only reads, but this call would change data.',
   verifyTitle: 'Confirm this action with your second factor',
   verifyPasskey: 'Confirm with a passkey',
   verifyCodeLabel: 'Code',
@@ -82,6 +85,7 @@ const fr: ApprovalMessages = {
   allowAnyway: 'Autoriser quand même',
   approvalFellBack: 'Trop d\'actions ont été bloquées. Cette conversation vous demande maintenant votre accord avant '
     + 'chaque action.',
+  approvalReadOnlyClaim: 'Cet outil se dit en lecture seule, mais cet appel modifierait des données.',
   verifyTitle: 'Confirmez cette action avec votre second facteur',
   verifyPasskey: 'Confirmer avec une clé d\'accès',
   verifyCodeLabel: 'Code',
@@ -108,6 +112,7 @@ const he: ApprovalMessages = {
   approvalBlocked: 'הפעולה נחסמה',
   allowAnyway: 'לאפשר בכל זאת',
   approvalFellBack: 'יותר מדי פעולות נחסמו. מעכשיו השיחה הזו תבקש את אישורך לפני כל פעולה.',
+  approvalReadOnlyClaim: 'הכלי הזה מוצג כקריאה בלבד, אבל הפעולה הזו תשנה נתונים.',
   verifyTitle: 'אישור הפעולה בגורם האימות השני שלך',
   verifyPasskey: 'אישור עם מפתח גישה',
   verifyCodeLabel: 'קוד',
@@ -134,6 +139,7 @@ const ar: ApprovalMessages = {
   approvalBlocked: 'تم حظر الإجراء',
   allowAnyway: 'السماح على أي حال',
   approvalFellBack: 'تم حظر عدد كبير من الإجراءات. ستطلب هذه المحادثة موافقتك الآن قبل كل إجراء.',
+  approvalReadOnlyClaim: 'تقول هذه الأداة إنها للقراءة فقط، لكن هذا الإجراء سيغيّر البيانات.',
   verifyTitle: 'أكّد هذا الإجراء بعامل التحقق الثاني',
   verifyPasskey: 'التأكيد بمفتاح المرور',
   verifyCodeLabel: 'الرمز',
@@ -160,6 +166,7 @@ const zh: ApprovalMessages = {
   approvalBlocked: '操作已被拦截',
   allowAnyway: '仍然允许',
   approvalFellBack: '被拦截的操作过多。此对话现在会在每次操作前征求你的同意。',
+  approvalReadOnlyClaim: '此工具声称只读，但这次调用会更改数据。',
   verifyTitle: '请用第二重验证确认此操作',
   verifyPasskey: '使用通行密钥确认',
   verifyCodeLabel: '验证码',

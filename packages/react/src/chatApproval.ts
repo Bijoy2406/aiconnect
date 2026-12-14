@@ -21,6 +21,8 @@ export interface ToolApproval {
   offersKind?: boolean;
   // True on a card shown because Auto switched to Ask after too many blocks.
   fellBack?: boolean;
+  // True on a card for a call the model said changes data although its tool is labelled read only.
+  readOnlyClaim?: boolean;
   // `verify` for a card at the factor's step, with the factor it asks for, and true while the site checks the factor.
   step?: 'approve' | 'verify';
   factor?: SecondFactorKind;
@@ -60,6 +62,7 @@ function pendingCard(request: ApprovalRequest, decide: (answer: ApprovalAnswer) 
     approval: {
       status: 'pending', title: request.tool.title, offersKind: request.reason === 'mode', fellBack: request.fellBack,
       ...(step === 'verify' ? { step, factor } : {}),
+      ...(request.reason === 'readOnlyClaim' ? { readOnlyClaim: true } : {}),
     },
     decide,
   });

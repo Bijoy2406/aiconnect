@@ -222,12 +222,13 @@ async function verifyThenCosign(context: GateContext, call: ToolCall, tool: Tool
   return 'refusal' in verified ? verified : askSecondPerson(context, call, tool, verified.approvalToken);
 }
 
-// What the gate settles for the call: its refusal, or its run.
-export async function gateToolCall(context: GateContext, call: ToolCall): Promise<GateOutcome> {
+// What the gate settles for the call: its refusal, or its run. `changesData` is the model's word that a call to a tool
+// labelled read only changes data (readOnlyClaim.ts).
+export async function gateToolCall(context: GateContext, call: ToolCall, changesData = false): Promise<GateOutcome> {
   const { memory } = context;
   const tool = context.offered.find((definition) => definition.name === call.name);
   const policy = policyNow(context.approval, memory);
-  const decision = decideApproval({ call, tool, policy, approvedKinds: memory.approvedKinds });
+  const decision = decideApproval({ call, tool, policy, approvedKinds: memory.approvedKinds, changesData });
   if (!tool) {
     return { refusal: DENIED };
   }
@@ -239,7 +240,7 @@ export async function gateToolCall(context: GateContext, call: ToolCall): Promis
     case 'classify':
       return outcomeOf(await classify(context, call, tool));
     case 'ask': {
-      const reason = decision.reason === 'rule' ? 'rule' : 'mode';
+      const reason = decision.reason === 'rule' || decision.reason === 'readOnlyClaim' ? decision.reason : 'mode';
       const fellBack = reason === 'mode' && memory.fellBack;
       return outcomeOf(await askVisitor(context, { call, tool, reason, fellBack, signal: context.signal }));
     }

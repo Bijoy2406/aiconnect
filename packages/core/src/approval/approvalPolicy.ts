@@ -45,8 +45,9 @@ export interface ApprovalPolicy extends SecondFactorPolicy {
 export type ApprovalSetting = ApprovalMode | ApprovalPolicy;
 
 // Why a decision was taken, for the card and for the tests: a rule of the site, a kind of call the visitor approved
-// for the conversation, the tool's read only annotation, the mode, or a tool the model was not offered.
-export type ApprovalReason = 'rule' | 'kind' | 'readOnly' | 'mode' | 'notOffered';
+// for the conversation, the tool's read only annotation, that annotation contradicted by the model for this call
+// (readOnlyClaim.ts), the mode, or a tool the model was not offered.
+export type ApprovalReason = 'rule' | 'kind' | 'readOnly' | 'readOnlyClaim' | 'mode' | 'notOffered';
 
 // What the conversation does with one call: run it, show a card, ask the classifier, refuse it, or require a second
 // factor, a second person, or both.
@@ -66,8 +67,9 @@ export interface ApprovalRequest {
   // The tool as the site's source listed it, with its title and annotations.
   tool: ToolDefinition;
   // `rule` when a rule of the site asks for this tool, which a kind approved for the conversation does not skip,
-  // so the card offers no `approveKind`.
-  reason: 'rule' | 'mode';
+  // so the card offers no `approveKind`, and `readOnlyClaim` for a call the model said changes data although its tool
+  // is labelled read only, which offers none either.
+  reason: 'rule' | 'mode' | 'readOnlyClaim';
   // True when Auto switched to Ask after too many blocks.
   fellBack: boolean;
   // `verify` for a card at the factor's step, which offers the factor in place of Approve.
