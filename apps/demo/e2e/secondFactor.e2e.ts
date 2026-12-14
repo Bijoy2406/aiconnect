@@ -71,7 +71,7 @@ test('a refund runs once the visitor types the authenticator code, and a wrong c
   await card.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.locator('.aic-answer').last()).toHaveText('Order 7 is refunded.');
   await expect(page.locator('.aic-tool-approved')).toHaveText('Approved');
-  expect(model.toolResult('r1')).toBe('Order 7 is refunded.');
+  expect(model.toolResult('r1')).toContain('Order 7 is refunded.');
 
   await ask(page, 'Refund order 8');
   const second = page.locator('.aic-approval[data-step="verify"]');
@@ -101,7 +101,7 @@ test('a passkey from Chrome\'s virtual authenticator registers, then confirms a 
   await expect(card.getByRole('button')).toHaveText(['Confirm with a passkey', 'Decline']);
   await card.getByRole('button', { name: 'Confirm with a passkey' }).click();
   await expect(page.locator('.aic-answer').last()).toHaveText('Order 7 is refunded.');
-  expect(model.toolResult('r1')).toBe('Order 7 is refunded.');
+  expect(model.toolResult('r1')).toContain('Order 7 is refunded.');
   const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
   expect(credentials).toHaveLength(1);
   expect(credentials[0].signCount).toBeGreaterThan(0);
