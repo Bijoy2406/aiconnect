@@ -69,8 +69,11 @@ export function classifierInput(
   const visitorMessages = messages.flatMap((message) => (
     message.role === 'user' && textOf(message.content).trim() ? [textOf(message.content)] : []
   ));
-  const earlierCalls = messages.flatMap((message) => (message.role === 'assistant' ? message.toolCalls ?? [] : []))
-    .filter((earlier) => earlier.id !== call.id && !readOnly.has(earlier.name))
+  const calls = messages.flatMap((message) => (message.role === 'assistant' ? message.toolCalls ?? [] : []));
+  // Providers can reuse call IDs across turns, so the latest match is the call being judged.
+  const callIndex = calls.findLastIndex((each) => each.id === call.id);
+  const earlierCalls = calls.slice(0, callIndex === -1 ? calls.length : callIndex)
+    .filter((earlier) => !readOnly.has(earlier.name))
     .map(({ name, arguments: args }) => ({ name, arguments: args }));
   const { name, title, description, annotations } = tool;
   return {
