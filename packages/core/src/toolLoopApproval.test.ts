@@ -267,26 +267,29 @@ test('a card with a 60-day delay chains 3 timers and expires only after the full
   assert.match(String(requests[1].messages.at(-1)?.content), /did not answer the approval card within 86400 minutes,/);
 });
 
-test('answering during a chunked delay clears the active timer, and unshrinkable delays schedule none',
+test('answering a chunked delay clears its timer, and only Infinity waits with none (review of #457 by @NGrey9)',
   async (context) => {
     context.mock.timers.enable({ apis: ['setTimeout'] });
     const scheduled = context.mock.method(globalThis, 'setTimeout');
     const cleared = context.mock.method(globalThis, 'clearTimeout');
 
-    for (const timeoutMs of [Infinity, Number.MAX_VALUE]) {
+    for (const [timeoutMs, timers] of [[Infinity, 0], [Number.MAX_VALUE, 1]]) {
       const { tools, ran } = bookshop();
       const card = openCard({ mode: 'ask', timeoutMs });
+      const before = scheduled.mock.callCount();
       const run = runConversation({
         session: playedSession([calling(ORDER), says('Ordered.')]).session,
         tools, messages: QUESTION, approval: card.approval,
       });
       await card.shown;
-      assert.equal(scheduled.mock.callCount(), 0);
+      assert.equal(scheduled.mock.callCount() - before, timers, String(timeoutMs));
       card.answer('approve');
       await run;
       assert.deepEqual(ran, [{ name: 'place_order', title: 'Piranesi' }]);
       assert.deepEqual(card.updates, ['o1:approved']);
     }
+    scheduled.mock.resetCalls();
+    cleared.mock.resetCalls();
 
     const { tools, ran } = bookshop();
     const { session } = playedSession([calling(ORDER), says('Ordered.')]);

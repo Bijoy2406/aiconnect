@@ -111,15 +111,10 @@ function scheduleExpiry(delayMs: number): { promise: Promise<'expired'>; cancel:
   return { promise, cancel };
 }
 
-// `Infinity` and finite delays of 2^84 ms or more cannot shrink by `MAX_TIMER_MS` in IEEE 754 doubles, so they wait
-// without a timer. The policy holds no other delay that is not above 0 (checkApprovalPolicy).
-function neverExpires(timeoutMs: number): boolean {
-  return timeoutMs - MAX_TIMER_MS === timeoutMs;
-}
-
-// The visitor's answer, `expired` once the delay passes, or Stop's reason as soon as the visitor stops.
+// The visitor's answer, `expired` once the delay passes, or Stop's reason as soon as the visitor stops. A card whose
+// delay is Infinity waits with no timer; checkApprovalPolicy refuses a delay that is not above 0.
 async function answerWithin(answer: Promise<ApprovalAnswer>, timeoutMs: number, signal?: AbortSignal) {
-  if (signal?.aborted || neverExpires(timeoutMs)) {
+  if (signal?.aborted || timeoutMs === Infinity) {
     return untilStopped(answer, signal);
   }
   const expiry = scheduleExpiry(timeoutMs);
