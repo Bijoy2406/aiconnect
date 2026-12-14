@@ -8,6 +8,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ApprovalTokenStore } from './approvalTokenStore.ts';
 
+export { APPROVAL_TOKEN_META } from './approvalTokenMeta.ts';
 export { MemoryApprovalTokenStore } from './approvalTokenStore.ts';
 export type { ApprovalTokenStore, MemoryApprovalTokenStoreOptions } from './approvalTokenStore.ts';
 

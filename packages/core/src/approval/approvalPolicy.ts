@@ -5,6 +5,8 @@
 // runs every call a rule does not stop.
 
 import type { ToolCall, ToolDefinition } from '../types.ts';
+import { checkSecondFactor } from './secondFactor.ts';
+import type { CosignTicket, SecondFactorKind, SecondFactorPolicy } from './secondFactor.ts';
 
 export type ApprovalMode = 'ask' | 'auto' | 'trust';
 
@@ -28,7 +30,8 @@ export interface ApprovalRule {
   effect: ApprovalEffect;
 }
 
-export interface ApprovalPolicy {
+// A policy whose rules use `verify` or `cosign` carries the site's side of those checks (secondFactor.ts).
+export interface ApprovalPolicy extends SecondFactorPolicy {
   // Ask when the site leaves it out.
   mode?: ApprovalMode;
   // The site's rules, read in order: the first one that matches a call settles it.
@@ -53,8 +56,9 @@ export interface ApprovalDecision {
 }
 
 // The visitor's answer on a card. `approveKind` approves this call and every later call of the same tool for the
-// rest of the conversation.
-export type ApprovalAnswer = 'approve' | 'decline' | 'approveKind';
+// rest of the conversation. On a card at the factor's step, `verify` confirms with a passkey and `{ code }` carries
+// the code the visitor typed.
+export type ApprovalAnswer = 'approve' | 'decline' | 'approveKind' | 'verify' | { code: string };
 
 // A call that waits for the visitor's answer.
 export interface ApprovalRequest {
@@ -66,26 +70,38 @@ export interface ApprovalRequest {
   reason: 'rule' | 'mode';
   // True when Auto switched to Ask after too many blocks.
   fellBack: boolean;
+  // `verify` for a card at the factor's step, which offers the factor in place of Approve.
+  step?: 'approve' | 'verify';
+  factor?: SecondFactorKind;
   signal?: AbortSignal;
 }
 
 // How a call that did not simply run was settled, as the interface shows it. `approved` also covers a blocked call
-// the visitor allowed anyway, and `reason` holds the classifier's words for a block.
-export type ApprovalStatus = 'pending' | 'approved' | 'declined' | 'blocked' | 'expired';
+// the visitor allowed anyway and a call the visitor's factor confirmed, and `reason` holds the classifier's words for
+// a block. A call handed to a second person is `cosigning` until it is `cosigned` and ran, `refused`, `withdrawn` by
+// the visitor or `expired`.
+export type ApprovalStatus =
+  | 'pending' | 'approved' | 'declined' | 'blocked' | 'expired' | 'cosigning' | 'cosigned' | 'refused' | 'withdrawn';
 
 export interface ApprovalUpdate {
   status: ApprovalStatus;
   reason?: string;
+  // The request the site holds for the second person, while it waits and once it is settled.
+  ticket?: CosignTicket;
+  // The result of a call the second person approved, as the site's server ran it.
+  result?: string;
 }
 
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
-// Refuses a policy whose delay no card can keep, such as 0, a negative number or NaN, where the site sets it.
+// Refuses a policy whose delay no card can keep, such as 0, a negative number or NaN, or whose second factor or
+// cosign could not run, where the site sets it.
 export function checkApprovalPolicy(policy: ApprovalPolicy): ApprovalPolicy {
   const { timeoutMs } = policy;
   if (timeoutMs !== undefined && !(timeoutMs > 0)) {
     throw new RangeError(`An approval card's timeoutMs must be above 0, or Infinity, and was ${String(timeoutMs)}`);
   }
+  checkSecondFactor(policy);
   return policy;
 }
 

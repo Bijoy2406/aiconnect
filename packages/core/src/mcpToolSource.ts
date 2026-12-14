@@ -10,6 +10,7 @@
 // the old connection is closed once its requests settle, so its event stream does not stay open.
 
 import { Client, SdkHttpError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { APPROVAL_TOKEN_META } from './approvalTokenMeta.ts';
 import { toolResultContent, toolResultText } from './mcpToolResult.ts';
 import { toolError } from './toolError.ts';
 import type {
@@ -164,11 +165,14 @@ export class McpToolSource implements ToolSource {
 
   // A stopped answer aborts the call's request, which rejects at once in place of the client's timeout. Every block
   // of the result reaches the model (see mcpToolResult.ts): its images as images when `images` says the model reads
-  // them, and as text otherwise. A result marked as an error stays a tool error, in text.
+  // them, and as text otherwise. A result marked as an error stays a tool error, in text. A call the visitor's second
+  // factor confirmed carries its approval token in `_meta`, for the server to verify before it writes.
   async callTool(
-    name: string, args: Record<string, unknown>, { signal, images = false }: ToolCallOptions = {},
+    name: string, args: Record<string, unknown>, { signal, images = false, approvalToken }: ToolCallOptions = {},
   ): Promise<string | ToolResultPart[]> {
-    const result = await this.request((client) => client.callTool({ name, arguments: args }, { signal }));
+    const meta = approvalToken ? { _meta: { [APPROVAL_TOKEN_META]: approvalToken } } : {};
+    const params = { name, arguments: args, ...meta };
+    const result = await this.request((client) => client.callTool(params, { signal }));
     return result.isError ? toolError(toolResultText(result)) : toolResultContent(result, images);
   }
 }

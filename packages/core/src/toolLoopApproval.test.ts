@@ -10,6 +10,7 @@ import type { ConversationApproval } from './approval/approvalGate.ts';
 import { DECLINED, DENIED } from './approval/approvalGate.ts';
 import { APPROVAL_INSTRUCTIONS } from './approval/approvalInstructions.ts';
 import { createApprovalMemory } from './approval/approvalMemory.ts';
+import { NO_COSIGN, NO_FACTOR } from './approval/secondFactor.ts';
 import { approvalPolicyOf } from './approval/approvalPolicy.ts';
 import type { ApprovalAnswer, ApprovalPolicy, ApprovalRequest } from './approval/approvalPolicy.ts';
 import { runConversation } from './toolLoop.ts';
@@ -514,15 +515,16 @@ test('a blocked call the visitor allows anyway runs once with its arguments, the
     content: 'place_order done' });
 });
 
-test('verify, cosign and combined rules fail closed in the gate without showing a card or running the tool',
+test('verify, cosign and combined rules of a policy with no factor or cosign fail closed with no card and no run',
   async () => {
-    for (const effect of ['verify', 'cosign', ['verify', 'cosign']] as const) {
+    const effects = [['verify', NO_FACTOR], ['cosign', NO_COSIGN], [['verify', 'cosign'], NO_FACTOR]] as const;
+    for (const [effect, refusal] of effects) {
       const { tools, ran } = bookshop();
       const { session, requests } = playedSession([calling(ORDER), says('Not allowed.')]);
       const { approval, cards } = answering({ mode: 'trust', rules: [{ tool: 'place_order', effect }] });
       await runConversation({ session, tools, messages: QUESTION, approval });
       assert.equal(ran.length, 0);
       assert.equal(cards.length, 0);
-      assert.equal(requests[1].messages.at(-1)?.content, DENIED);
+      assert.equal(requests[1].messages.at(-1)?.content, refusal);
     }
   });

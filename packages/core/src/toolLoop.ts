@@ -217,15 +217,18 @@ async function keptResult(result: string | ToolResultPart[], images: boolean): P
   return images && hasImages(drawn) ? drawn : toolResultStandIn(result);
 }
 
-// Runs one call with the run's signal. A failing tool answers the model with a tool error, while a stopped
-// run ends the conversation, so Stop does not wait for a tool that hangs.
-async function runToolCall(tools: ToolSource, call: ToolCall, run: ConversationRun): Promise<ToolMessage> {
+// Runs one call with the run's signal, and with the approval token of a call the visitor's factor confirmed. A failing
+// tool answers the model with a tool error, while a stopped run ends the conversation, so Stop does not wait for a
+// tool that hangs.
+async function runToolCall(tools: ToolSource, call: ToolCall, run: ConversationRun,
+  approvalToken?: string): Promise<ToolMessage> {
   const { options: hooks, signal } = run;
   const images = hooks.toolImages === true;
   hooks.onToolCall?.(call);
   let content: string | ToolResultPart[];
   try {
-    const result = await untilStopped(tools.callTool(call.name, call.arguments, { signal, images }), signal);
+    const callOptions = { signal, images, ...(approvalToken ? { approvalToken } : {}) };
+    const result = await untilStopped(tools.callTool(call.name, call.arguments, callOptions), signal);
     content = await untilStopped(keptResult(result, images), signal);
   } catch (error) {
     signal?.throwIfAborted();
@@ -252,28 +255,31 @@ function refusalOf(call: ToolCall, offered: ToolDefinition[], hasRoom: boolean):
   return hasRoom ? null : refuse(TOO_MANY_CALLS);
 }
 
-// The tool error the approval gate gives a call in place of its run, or null when the call may run. The gate reads
-// the conversation as the site gave it, the calls of this answer included.
-async function approvalRefusal(
+// What the approval gate settles for a call: the message the model reads in place of its run, or the run, with the
+// approval token of a call the visitor's factor confirmed. The gate reads the conversation as the site gave it, the
+// calls of this answer included.
+type Approved = { refusal: ChatMessage } | { approvalToken?: string };
+
+async function approvalOf(
   run: ConversationRun, call: ToolCall, tools: OfferedTools, results: ChatMessage[],
-): Promise<ChatMessage | null> {
+): Promise<Approved> {
   const { options, approvalMemory } = run;
   if (!options.approval || !approvalMemory) {
-    return null;
+    return {};
   }
-  const content = await gateToolCall({
+  const outcome = await gateToolCall({
     approval: options.approval, memory: approvalMemory, session: options.session, offered: tools.definitions,
     messages: [...options.messages, ...run.added, ...results], signal: run.signal,
   }, call);
-  if (content === null) {
-    return null;
+  if (!('refusal' in outcome)) {
+    return outcome;
   }
   // A call the visitor saw on a card or as a block opens a paragraph, as the page opens one on its update. A call a
   // rule denied stays out of the page, as a call to a tool not offered does.
-  if (content !== DENIED) {
+  if (outcome.refusal !== DENIED) {
     run.watch?.toolCalled();
   }
-  return { role: 'tool', toolCallId: call.id, name: call.name, content };
+  return { refusal: { role: 'tool', toolCallId: call.id, name: call.name, content: outcome.refusal } };
 }
 
 // Answers every call of one model answer, so each call keeps its result in the conversation. A stopped
@@ -285,15 +291,16 @@ async function answerToolCalls(run: ConversationRun, calls: ToolCall[], tools: O
   let ran = 0;
   for (const call of calls) {
     run.signal?.throwIfAborted();
-    const refusal = refusalOf(call, tools.definitions, ran < limit) ?? await approvalRefusal(run, call, tools, results);
-    if (refusal) {
-      results.push(refusal);
+    const refused = refusalOf(call, tools.definitions, ran < limit);
+    const approved: Approved = refused ? { refusal: refused } : await approvalOf(run, call, tools, results);
+    if ('refusal' in approved) {
+      results.push(approved.refusal);
       continue;
     }
     ran += 1;
     // A refused call never reaches `onToolCall`, so the page opens no paragraph for it, and nor does the guard.
     run.watch?.toolCalled();
-    const result = await runToolCall(tools.source, call, run);
+    const result = await runToolCall(tools.source, call, run, approved.approvalToken);
     options.guard?.remember([result]);
     results.push(result);
   }
