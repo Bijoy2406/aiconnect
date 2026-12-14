@@ -79,8 +79,9 @@ test('a token signed with another key, or with a changed payload, is refused', a
   const [prefix, data, signature] = token.split('.');
   const flipped = `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
   await refuses('signature', verifyApprovalToken(`${prefix}.${data}.${flipped}`, target(), verifier()));
-  // A truncated signature is no longer canonical base64url, so it is malformed before any key is used.
-  await refuses('malformed', verifyApprovalToken(`${prefix}.${data}.${signature.slice(0, -1)}`, target(), verifier()));
+  // A signature cut by two letters leaves 41, a length base64url never spells, so it is malformed before any key is
+  // used. Cut by one letter, it is canonical for one signature in 16 and then a bad signature, so the test cuts two.
+  await refuses('malformed', verifyApprovalToken(`${prefix}.${data}.${signature.slice(0, -2)}`, target(), verifier()));
   // A changed payload keeps the old signature instead of being signed again with the site's key.
   const changedData = Buffer.from(JSON.stringify({ v: 1, tool: 'place_order', args: hashArguments(target().arguments),
     visitor: 'visitor-42', exp: NOW + 120_000 })).toString('base64url');
