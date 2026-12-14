@@ -3,7 +3,8 @@
 // approval token in the call's `_meta`; a wrong code runs nothing. A passkey from Chrome's virtual authenticator
 // registers, then confirms a refund. A deletion behind a `cosign` rule waits for the store manager, who approves it
 // from a second browser session while the visitor is away, and the visitor finds the outcome on coming back; a
-// request the visitor withdraws leaves the manager's desk, and one no one answers expires at its time.
+// request the visitor withdraws leaves the manager's desk, and one no one answers expires at its time. A tool labelled
+// read only runs with no card, until the model says a call to the mislabelled one changes data, even in Trust.
 
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
@@ -156,4 +157,31 @@ test('a deletion no one answers expires at its time', async ({ page, context }) 
   await expect(page.locator('.aic-approval[data-state="cosigning"]')).toBeVisible();
   await expect(page.locator('.aic-approval[data-state="expired"]')).toContainText('Not answered in time',
     { timeout: 8_000 });
+});
+
+test('a tool labelled read only runs with no card, unless the model says the call changes data', async ({
+  page, context,
+}) => {
+  const flagged = { id: 'e1', name: 'empty_cart', arguments: { aiconnect_changes_data: true } };
+  const model = await openShop(page, context, {
+    'A calm book': { calls: [{ id: 's1', name: 'search_books', arguments: { mood: 'calm' } }] },
+    'tool:s1': 'Try Piranesi.',
+    'Empty my cart': { text: 'This tool is labelled read only, but it empties your cart.', calls: [flagged] },
+    'tool:e1': 'Your cart is empty.',
+  }, 'factor=code');
+
+  await ask(page, 'A calm book');
+  await expect(page.locator('.aic-answer').last()).toHaveText('Try Piranesi.');
+  await expect(page.locator('.aic-approval')).toHaveCount(0);
+
+  await ask(page, 'Empty my cart');
+  const card = page.locator('.aic-approval[data-state="pending"]');
+  await expect(card).toContainText('Approve this action? Empty the cart');
+  await expect(card.locator('.aic-approval-note'))
+    .toHaveText('This tool says it only reads, but this call would change data.');
+  await expect(card.getByRole('button')).toHaveText(['Approve', 'Decline']);
+  await expect(card.locator('dl')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('.aic-answer').last()).toContainText('Your cart is empty.');
+  expect(model.toolResult('e1')).toContain('The cart is empty.');
 });

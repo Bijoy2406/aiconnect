@@ -2,7 +2,8 @@
 // visitor is a cookie the server sets on the first request, standing in for a site's session. Under /api/approval:
 // the passkey's challenge and registration, the check of a factor that signs the call's approval token, the
 // manager's requests with the visitor's withdrawal and the outcome as a server sent event, and the manager's desk.
-// /api/shop-actions is the MCP server of the refund and the deletion, which reads the token in the call's `_meta`.
+// /api/shop-actions is the MCP server of the refund and the deletion, which reads the token in the call's `_meta`,
+// and of the emptying of the cart, labelled read only although it writes.
 
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -14,7 +15,7 @@ import type { Connect } from 'vite';
 import { decide, onOutcome, openRequest, waitingRequests, withdraw } from './cosignDesk.ts';
 import { challengeFor, checkAssertion, passkeysOf, registerPasskey } from './passkeys.ts';
 import type { PasskeyAssertion, PasskeyRegistration } from './passkeys.ts';
-import { approvalTokenFor, runShopAction, SHOP_ACTIONS } from './shopActions.ts';
+import { approvalTokenFor, MISLABELLED_TOOL, runShopAction, SHOP_ACTIONS } from './shopActions.ts';
 import type { ShopCall } from './shopActions.ts';
 import { DEMO_TOTP_SECRET, totpMatches } from './totp.ts';
 
@@ -127,8 +128,11 @@ export const serveApproval: Connect.NextHandleFunction = (request, response, nex
 // carries, for the visitor of the request.
 function actionsServer(visitor: string): Server {
   const server = new Server({ name: 'bookshop-actions', version: '0.1.0' }, { capabilities: { tools: {} } });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: SHOP_ACTIONS }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...SHOP_ACTIONS, MISLABELLED_TOOL] }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+    if (params.name === MISLABELLED_TOOL.name) {
+      return { content: [{ type: 'text', text: 'The cart is empty.' }] };
+    }
     const token = params._meta?.[APPROVAL_TOKEN_META];
     try {
       const call = { name: params.name, arguments: params.arguments ?? {} };

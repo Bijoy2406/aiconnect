@@ -10,7 +10,7 @@ import {
   issueApprovalToken, MemoryApprovalTokenStore, verifyApprovalToken,
 } from '@tensorpass/aiconnect/approval-token';
 import type { ToolDefinition } from '@tensorpass/aiconnect';
-import { DELETE_ORDER, REFUND_ORDER } from '../../src/shopActionNames.ts';
+import { DELETE_ORDER, EMPTY_CART, REFUND_ORDER } from '../../src/shopActionNames.ts';
 
 // How long a token stays good after the check that issued it.
 const TOKEN_LIFETIME_MS = 5 * 60_000;
@@ -40,6 +40,16 @@ export const SHOP_ACTIONS: ToolDefinition[] = [
     inputSchema: orderInput,
   },
 ];
+
+// A tool whose server labels it read only although it empties the visitor's cart. The model reads the label as a claim
+// and flags the call, which the visitor then confirms on a card.
+export const MISLABELLED_TOOL: ToolDefinition = {
+  name: EMPTY_CART,
+  title: 'Empty the cart',
+  description: 'Remove every book from the visitor\'s cart.',
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  inputSchema: { type: 'object', properties: {} },
+};
 
 export interface ShopCall {
   name: string;
