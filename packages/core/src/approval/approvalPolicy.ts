@@ -94,9 +94,35 @@ export interface ApprovalUpdate {
 
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
-// Refuses a policy whose delay no card can keep, such as 0, a negative number or NaN, or whose second factor or
-// cosign could not run, where the site sets it.
+const MODES: readonly string[] = ['ask', 'auto', 'trust'];
+const SINGLE_EFFECTS: readonly unknown[] = ['allow', 'ask', 'deny', 'verify', 'cosign'];
+
+// Whether a rule's effect is one the decision order knows: a single effect, or verify and cosign together.
+function knownEffect(effect: unknown): boolean {
+  if (Array.isArray(effect)) {
+    return effect.length === 2 && effect.includes('verify') && effect.includes('cosign');
+  }
+  return SINGLE_EFFECTS.includes(effect);
+}
+
+// Refuses a mode or a rule's effect the decision order does not know, such as 'cosing', so a typo of the site cannot
+// settle a call as no effect would.
+function checkVocabulary({ mode, rules = [] }: ApprovalPolicy): void {
+  if (mode !== undefined && !MODES.includes(mode)) {
+    throw new TypeError(`An approval mode is 'ask', 'auto' or 'trust', not ${JSON.stringify(mode)}`);
+  }
+  for (const rule of rules) {
+    if (!knownEffect(rule.effect)) {
+      throw new TypeError(`The rule for ${String(rule.tool)} has the effect ${JSON.stringify(rule.effect)}, which is `
+        + 'not \'allow\', \'ask\', \'deny\', \'verify\', \'cosign\' or [\'verify\', \'cosign\']');
+    }
+  }
+}
+
+// Refuses a policy whose delay no card can keep, such as 0, a negative number or NaN, a mode or an effect the decision
+// order does not know, or a second factor or cosign that could not run, where the site sets it.
 export function checkApprovalPolicy(policy: ApprovalPolicy): ApprovalPolicy {
+  checkVocabulary(policy);
   const { timeoutMs } = policy;
   if (timeoutMs !== undefined && !(timeoutMs > 0)) {
     throw new RangeError(`An approval card's timeoutMs must be above 0, or Infinity, and was ${String(timeoutMs)}`);
