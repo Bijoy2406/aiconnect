@@ -86,7 +86,20 @@ server.registerTool('book_tickets', {
 }, bookTickets);
 ```
 
-Then name in the page's `approval` rules the tools the site always confirms with the visitor, whatever the mode: `{ tool: 'book_tickets', effect: 'ask' }`, `{ tool: 'refund_*', effect: 'ask' }`, or `{ tool: 'book_tickets', when: (args) => Number(args.seats) > 4, effect: 'ask' }` for a condition on the arguments. A rule with `effect: 'deny'` keeps a tool from running from the chat at all. The kinds of action the SDK advises confirming are in `CONFIRMED_ACTIONS` of `@tensorpass/aiconnect/approval`: spending money or creating a charge, a message or an email to someone other than the visitor, a deletion, a change of permissions, team, account or settings, a public post, and anything that cannot be undone. Annotations are the server's own word and the page reads them as given, so the server still checks the visitor's rights on every call.
+Then name in the page's `approval` rules the tools the site always confirms with the visitor, whatever the mode: `{ tool: 'book_tickets', effect: 'ask' }`, `{ tool: 'refund_*', effect: 'ask' }`, or `{ tool: 'book_tickets', when: (args) => Number(args.seats) > 4, effect: 'ask' }` for a condition on the arguments. A rule with `effect: 'deny'` keeps a tool from running from the chat at all. A rule with `effect: 'verify'` asks the visitor's second factor first, and `effect: 'cosign'` hands the call to a second person the site names; the tool's handler then reads the one time approval token in the call's `_meta` and checks it before it writes:
+
+```ts
+import { APPROVAL_TOKEN_META, verifyApprovalToken } from '@tensorpass/aiconnect/approval-token';
+
+server.registerTool('issue_refund', { description: 'Refund an order', inputSchema }, async (args, extra) => {
+  const token = extra._meta?.[APPROVAL_TOKEN_META];
+  await verifyApprovalToken(String(token ?? ''), { toolName: 'issue_refund', arguments: args, visitorId: session.id },
+    { key: APPROVAL_KEY, store });
+  return refund(args);
+});
+```
+
+`verifyApprovalToken` throws an `ApprovalTokenError` for a missing, forged, expired or spent token, or one for other arguments or another visitor, so the write never runs without the check the rule asked for. The kinds of action the SDK advises confirming are in `CONFIRMED_ACTIONS` of `@tensorpass/aiconnect/approval`: spending money or creating a charge, a message or an email to someone other than the visitor, a deletion, a change of permissions, team, account or settings, a public post, and anything that cannot be undone. Annotations are the server's own word and the page reads them as given, so the server still checks the visitor's rights on every call.
 
 ## How the SDK reads tools
 
