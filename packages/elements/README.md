@@ -1,13 +1,13 @@
 # @tensorpass/aiconnect-elements
 
-The AI Connect interface modules as custom elements, for a page without React, such as a WordPress page. One script holds React, the modules and their styles; the page writes `<aiconnect-chat>` or `<aiconnect-search>` where the module goes.
+The AI Connect interface modules as custom elements, for a page without React, such as a WordPress page. One script holds React, the modules and their styles; the page writes `<aiconnect-chat>` or `<aiconnect-search>` where the module goes. An element whose `site-key` holds the site's TensorPass key answers a visitor signed in to nothing with 3 free answers in 24 hours, then invites them to sign in ([free answers](https://github.com/tensorpass/aiconnect#free-answers-need-the-site-key)).
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js" defer></script>
 <aiconnect-chat variant="popup" mcp="/api/mcp" credit></aiconnect-chat>
 ```
 
-`@0.1` loads the latest 0.1 release from jsDelivr. Pin a full version, such as `@0.1.23`, to keep one release.
+`@0.1` loads the latest 0.1 release from jsDelivr. Pin a full version, such as `@0.1.24`, to keep one release.
 
 The `credit` attribute draws the TensorPass credit under the question box, left out inside the TensorPass app's own browser and kept in Chrome on Android when the app answers the page over the local connection; `credit='{"href": "https://example.com/ai"}'` points its link at your own page. A child with `slot="footer"` adds your own line beside it.
 
