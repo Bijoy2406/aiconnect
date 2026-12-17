@@ -84,6 +84,18 @@ test('the classifier uses the last matching call when a provider reuses a call i
   ]);
 });
 
+test('a later call that repeats the judged call\'s id is not listed as earlier', () => {
+  const email = { id: 'x', name: 'send_email', arguments: { to: 'me@example.com' } };
+  const order = { id: 'y', name: 'place_order', arguments: { title: 'Piranesi' } };
+  const repeat = { id: 'x', name: 'delete_account', arguments: { accountId: 'a1' } };
+  const messages: ChatMessage[] = [
+    { role: 'user', content: 'Email me.' },
+    { role: 'assistant', content: '', toolCalls: [email, order, repeat] },
+  ];
+
+  assert.deepEqual(classifierInput(messages, [EMAIL, ORDER, DELETE_ACCOUNT], email, EMAIL).earlierCalls, []);
+});
+
 test('the classifier\'s request holds no tool result and none of the model\'s own text', () => {
   const request = classifierRequest(classifierInput(CONVERSATION, [SEARCH, ORDER, EMAIL], CALL, ORDER));
   const text = JSON.stringify(request.messages);
